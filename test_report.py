@@ -69,3 +69,16 @@ class Reports(unittest.TestCase):
                     for i in range(10001)))
         index = generate(self.path, DAY)
         self.assertEqual(index.with_name("manager-1.html").read_text(encoding="utf8").count("@example.com"), 10001)
+
+    def test_each_email_is_private(self):
+        import re
+        self.path.write_bytes(Path("messy.csv").read_bytes())
+        page = generate(self.path, DAY).read_text(encoding="utf8")
+        north, south = re.findall(r"<textarea[^>]*>(.*?)</textarea>", page, re.S)
+        self.assertIn("Hi North,", north)
+        self.assertIn("Sales", north)
+        self.assertNotIn("Tech", north)
+        self.assertIn("Hi South,", south)
+        self.assertIn("Blair", south)
+        self.assertNotIn("Sales", south)
+        self.assertNotIn("Casey", north + south)

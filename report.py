@@ -95,55 +95,87 @@ def analyze(path, today):
     return managers, review + duplicates, notices, total, clear, len(duplicates)
 
 
-STYLE = """
-body{font:16px/1.5 system-ui;color:#173447;margin:5% auto;width:92%;max-width:1120px}
-header{border-top:5px solid #08796e;padding-top:18px;color:#00695e;font-weight:bold}
-h1{letter-spacing:-1px;margin:.4em 0}table{width:100%;border-collapse:collapse}
-td,th{padding:12px;text-align:left;vertical-align:top;border-bottom:1px solid #ccdada}
-th{background:#173447;color:white}tr:nth-child(even){background:#eff6f5}
-td:first-child,a{color:#00695e;font-weight:bold}td{overflow-wrap:anywhere}
-section{overflow:auto}tr{break-inside:avoid}li{margin:.5em 0}
-"""
+def candidate_list(rows):
+    cards = []
+    for age, name, job, email, reason, action in rows:
+        cards.append(
+            f"<section><strong>{age} days</strong><div><b>{escape(name)}</b> &middot; {escape(job)}"
+            f"<span>{escape(email)}</span><span>{reason}</span>{action}</div></section>"
+        )
+    return "".join(cards)
 
 
-def table(headings, rows):
-    head = "".join(f"<th>{h}</th>" for h in headings)
-    body = "".join("<tr>" + "".join(f"<td>{escape(str(v))}</td>" for v in row)
-                   + "</tr>" for row in rows)
-    return f"<section><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></section>"
+def email_text(manager, rows, today):
+    lines = [f"Hi {manager},", "", f"Please review these applications as of {today}. "
+             "Check recent activity before reaching out.", ""]
+    for age, name, job, email, reason, action in rows:
+        lines.extend([f"{name} - {job} ({email})", f"{age} days in status - {reason}", action, ""])
+    return "\n".join(lines)
+
+
+def review_list(items):
+    cards = []
+    for number, issue, values in items:
+        cards.append(
+            f"<section><small>Row {number}</small><div><b>{escape(issue)}</b>"
+            f"<span>{escape(values)}</span></div></section>"
+        )
+    return "".join(cards)
 
 
 def generate(path, today):
     managers, audit, notices, total, clear, copies = analyze(path, today)
+    assets = Path(__file__).parent
+    style = (assets / "style.css").read_text(encoding="utf-8-sig")
+    script = (assets / "copy.js").read_text(encoding="utf-8-sig")
     out = Path(tempfile.mkdtemp(prefix=f"Follow-up-{today}-", dir=path.resolve().parent))
 
-    def save(filename, title, body):
-        title = escape(title)
+    def save(filename, title, label, body):
         (out / filename).write_text(
-            f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{title}</title>'
-            f'<style>{STYLE}</style><header>HIRING &nbsp; / &nbsp; {today}</header>'
-            f'<h1>{title}</h1>{body}</html>', encoding="utf-8")
+            '<!doctype html><html lang="en"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{escape(title)}</title><style>{style}</style>'
+            f'<header><strong>{label}</strong><time>{today:%B %d, %Y}</time></header>'
+            f'<h1>{escape(title)}</h1>{body}<script>{script}</script></html>', encoding="utf-8")
 
-    links = ""
+    links = []
     count = 0
     for i, (manager, rows) in enumerate(sorted(managers.items()), 1):
         filename = f"manager-{i}.html"
         count += len(rows)
-        links += f'<li><a href="{filename}">{escape(manager)}</a> ({len(rows)}) &mdash; {filename}</li>'
         rows.sort(key=lambda row: (-row[0], row[1]))
-        body = f"<p>{len(rows)} follow-ups. Days count from the last status change. Verify activity before contacting anyone.</p>"
+        quantity = "1 follow-up" if len(rows) == 1 else f"{len(rows)} follow-ups"
+        description = f"{quantity} &middot; Days since the last status change"
+        save(filename, manager, "Weekly follow-up", f"<p>{description}</p>" + candidate_list(rows))
+        button = ""
         if rows:
-            body += table(["Days", "Candidate", "Role", "Email", "Reason", "Next step"], rows)
-        save(filename, manager + " / Weekly follow-up", body)
-    summary = (f"{total} records = {count} follow-ups + {clear} below threshold or closed"
-               f" + {len(audit)-copies} to review + {copies} duplicates")
-    body = f"<p>{summary}</p>" + "".join(f"<p>{escape(n)}</p>" for n in notices)
-    body += f"<p>Verify each recipient. Share only their individual file.</p><ul>{links}</ul>"
-    if audit:
-        body += "<h2>Office review and duplicate log</h2><p>Header is record 1. Correct the source and rerun.</p>"
-        body += table(["Record", "Issue", "Applicant details"], audit)
-    save("index.html", "Office only / Weekly review", body)
-    print(summary)
+            draft = escape(email_text(manager, rows, today))
+            button = (f'<button data-copy="draft{i}" aria-live="polite">Copy email</button>'
+                      f'<textarea hidden readonly aria-label="Email for {escape(manager)}" id="draft{i}">{draft}</textarea>')
+        links.append(f'<article><div><a href="{filename}">{escape(manager)}</a>'
+                     f'<span>{quantity}</span></div>{button}</article>')
+
+    pending = len(audit) - copies
+    print(f"{total} records = {count} follow-ups + {clear} below threshold or closed"
+          f" + {pending} to review + {copies} duplicates")
+    body = f"<p>{count} for follow-up &middot; {pending} for office review &middot; {total} rows</p>"
+    if count:
+        body += "<p>Open a name to review the list, then copy the email for that manager.</p>"
+    elif total:
+        body += "<p>No follow-ups ready to share.</p>"
+    body += "".join(links)
+    if pending:
+        body += (f"<details><summary>Review {pending} {'row' if pending == 1 else 'rows'}</summary>"
+                 "<p>Correct these rows in the export and run again. The header is row 1.</p>"
+                 + review_list(audit[:pending]) + "</details>")
+    body += (f"<details><summary>Export details</summary><p>{escape(path.name)}</p>"
+             f"<p>{clear} closed or below threshold &middot; {copies} duplicates</p>")
+    body += "".join(f"<p>{escape(n)}</p>" for n in notices if total)
+    body += review_list(audit[pending:]) + "</details>"
+    if not total:
+        body = f"<p>{escape(notices[-1])}</p>"
+    body += "<footer>Office use only. Share each manager's individual list.</footer>"
+    save("index.html", "Weekly follow-up", "Hiring", body)
     return out / "index.html"
 
 
@@ -160,3 +192,4 @@ if __name__ == "__main__":
     print(index)
     if args.open:
         webbrowser.open(index.as_uri())
+

@@ -1,15 +1,17 @@
 test_bad_rows_and_html (test_report.Reports.test_bad_rows_and_html) ... ok
 test_boundary_days (test_report.Reports.test_boundary_days) ... ok
+test_each_email_is_private (test_report.Reports.test_each_email_is_private) ... ok
 test_empty_and_bad_header (test_report.Reports.test_empty_and_bad_header) ... ok
 test_large (test_report.Reports.test_large) ... ok
 test_messy_and_isolation (test_report.Reports.test_messy_and_isolation) ... ok
 test_sample (test_report.Reports.test_sample) ... ok
 
 ----------------------------------------------------------------------
-Ran 6 tests in 0.404s
+Ran 7 tests in 0.303s
 
 OK
 3 records = 1 follow-ups + 0 below threshold or closed + 2 to review + 0 duplicates
+7 records = 3 follow-ups + 1 below threshold or closed + 2 to review + 1 duplicates
 0 records = 0 follow-ups + 0 below threshold or closed + 0 to review + 0 duplicates
 10001 records = 10001 follow-ups + 0 below threshold or closed + 0 to review + 0 duplicates
 7 records = 3 follow-ups + 1 below threshold or closed + 2 to review + 1 duplicates

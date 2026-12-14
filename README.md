@@ -1,24 +1,23 @@
-# Monday hiring follow-up
+# Weekly follow-up
 
-Use a computer with Python 3.10 or newer. No packages, accounts or internet connection required. Unzip the folder first. On Windows, open the folder, type powershell in the address bar and press Enter. On Mac or Linux use Terminal in that folder and replace python with python3.
-
-## Try the supplied example
-
-    python report.py sample.csv --as-of 2026-12-14 --open
-
-The browser opens a private office summary. The example should show 47 records. Dana Wu has 17 follow-ups and Mike Torres has 7. Four records are closed, 18 need review and one repeats an earlier row. The example is the supplied fictional workbook saved as CSV with timestamps preserved.
+On Windows, unzip the folder and double-click **Weekly Follow-up.pyw**. Choose **sample.csv** to try it. The report opens in your browser. The launcher uses today's date and requires Python 3.10 or newer with Tkinter (included in the standard Windows installation).
 
 ## Every Monday
 
-1. Export **all open applications** as CSV UTF-8. A file limited to last week's applicants misses older cases. Save it beside report.py as weekly.csv.
-2. Run the command below. Without a date it uses today's local date.
+1. Save a CSV UTF-8 export of all open applications. A last-week-only export misses older cases.
+2. Double-click **Weekly Follow-up.pyw** and choose that CSV.
+3. Expand **Review** if it appears. Fix any missing owners, dates or conflicts in the source and run again.
+4. Open a manager's name to check their list. Go back, click **Copy email**, then paste into a message to that manager and check the recipient. If the browser blocks copying, the draft appears selected. Press Ctrl+C to copy it.
 
-       python report.py weekly.csv --open
+Each run creates a fresh dated folder beside your CSV. Keep index.html private because it contains every draft. Each manager page also works as an individual attachment or printable page. HTML lets you preview lists offline. The tool sends nothing. Names must identify managers uniquely.
 
-3. Check the totals and the review table in index.html. Fix missing owners, dates or conflicting entries in the source and rerun. Each run creates a fresh dated folder beside the CSV. Use the latest printed path.
-4. Click a manager's name and verify every job and recipient. Attach only the matching manager file shown beside their name, or print that page to PDF if email blocks HTML. Keep the index, CSV and full folder private. Delete old reports according to your retention policy.
+## Reproduce the sample on a fixed date
 
-HTML keeps a sortable-by-priority reading order (oldest first), opens offline and makes it easy to check each list before sharing. The tool sends nothing. Manager names must uniquely identify recipients. A zero count means no confirmed follow-ups in this file. Check office exceptions before drawing conclusions.
+Open PowerShell in the unzipped folder. On Mac or Linux use Terminal and replace python with python3.
+
+    python report.py sample.csv --as-of 2026-12-14 --open
+
+Expect 47 rows, with 17 follow-ups for Dana Wu, 7 for Mike Torres, 4 closed, 18 for review and 1 duplicate. The CSV comes from the supplied fictional workbook with timestamps preserved.
 
 ## Input and limits
 
@@ -34,3 +33,4 @@ See [the original rules](RULES.md). Active stages are Assessment Completed, Inte
     python -m unittest -v
 
 Expect three follow-ups, two review items, one duplicate and one closed record. The tests also generate 10,001 fictional applications in a temporary folder. See [test output](evidence.txt) and [next steps](NEXT.md).
+
