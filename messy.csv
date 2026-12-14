@@ -1,0 +1,8 @@
+Status,Job Title,Email,Hiring Manager,Candidate Name,Status Date,Branch
+Assessment Completed,Sales,a@example.com,North,Avery,12/12/2026,A
+Interview Requested,Tech,a@example.com,South,Avery,2026-12-11,B
+Interview Requested,Tech,a@example.com,South,Avery,2026-12-11,B
+New candidate,Tech,b@example.com,South,Blair,"Dec 6, 2026",B
+Offer Sent,Sales,c@example.com,,Casey,,A
+Unknown,Tech,d@example.com,North,Dev,2026-12-20,A
+Rejected,Tech,e@example.com,South,Evan,2026-11-10,B
