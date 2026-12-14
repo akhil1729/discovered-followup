@@ -152,6 +152,36 @@ async function run(){
   assert.match(get("error").textContent,/empty/);
   assert.equal(get("lists").children.length,0);
   const header="Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date\n";
+  const repeated="Test,t@example.com,Tech,,Offer Sent,2026-11-01";
+  const source=header.trim()+",Branch\n"+repeated+",East\n"+repeated+",West\nTest,t@example.com,Sales,North,Offer Sent,2026-11-01,East";
+  await drop("repeat.csv",source);
+  for(const bulk of [false,true]){
+    const section=await group("Missing manager");
+    if(bulk){
+      section.querySelector("input").click();
+      get("bulk").querySelector("select").value="name:North";
+      click("Assign selected");
+    }else{
+      click("Edit row 2");
+      doc.querySelector(".item form select").value="name:North";
+      click("Save correction");
+    }
+    assert.equal(get("heading").textContent,"2 follow-ups");
+    assert.match(get("stats").textContent,/0 for office review.*1 duplicate/);
+    if(!bulk){
+      get("undo").click();
+      assert.match(get("stats").textContent,/1 for office review.*1 duplicate/);
+    }
+  }
+  w.setTimeout=()=>{};
+  get("download").click();
+  w.setTimeout=timeout;
+  const corrected=await new Promise(resolve=>{reader.onload=()=>resolve(reader.result);reader.readAsText(saved)});
+  assert.match(corrected,/Tech,North,Offer Sent,2026-11-01,East/);
+  assert.match(corrected,/Tech,North,Offer Sent,2026-11-01,West/);
+  await drop("reopened.csv",corrected);
+  assert.match(get("stats").textContent,/0 for office review.*1 duplicate/);
+  console.log("Duplicate correction, undo, bulk assignment, extra column preservation and second job passed");
   await drop("big.csv",header+Array.from({length:10001},(_,i)=>"A,a"+i+"@example.com,Job,M,Offer Sent,2026-12-06").join("\n"));
   assert.equal(get("heading").textContent,"10001 follow-ups");
   get("lists").firstChild.open=true;
@@ -162,5 +192,6 @@ async function run(){
   console.log("Empty file, reset, 10,001 rows, pagination and full draft passed");
 }
 run().catch(error=>{console.error(error);process.exitCode=1});
+
 
 

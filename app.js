@@ -91,7 +91,7 @@ function analyze(source, today, excel) {
       }
       continue;
     }
-    for (const row of group.slice(1)) duplicates.push({...row,issues:["Duplicate of row "+first.number]});
+    for (const row of group.slice(1)) duplicates.push({...row,original:first.number,issues:["Duplicate of row "+first.number]});
     if (first.issues.length) { review.push(first); continue; }
     const rule = rules.get(first.stage);
     const threshold = first.stage==="assessment completed" ? prefs.assessment :
@@ -168,8 +168,14 @@ function canDiscardForm(){
 }
 function change(edits,discard=[],message="Correction saved.") {
   const {rows,data}=currentFile;
-  const previous=edits.map(([n])=>[n,rows[n-1]]);
-  for (const [n,values] of edits) {
+  // Correct all copies as one undoable change. Keep non-report columns on their own rows.
+  const updates=new Map(edits);
+  for(const copy of data.duplicates){
+    if(updates.has(copy.original)) updates.set(copy.number,updates.get(copy.original));
+  }
+  const previous=[];
+  for (const [n,values] of updates) {
+    previous.push([n,rows[n-1]]);
     const next=rows[n-1].slice();
     values.forEach((value,i)=>{if(value!==undefined) next[data.indexes[i]]=value});
     rows[n-1]=next;
