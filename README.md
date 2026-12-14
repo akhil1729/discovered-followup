@@ -3,12 +3,12 @@
 Unzip the project and double-click **index.html** in a current browser. The page works offline. You can also copy just index.html to another computer. No installation or account is needed.
 
 1. Click **Try the sample** or drop a CSV or Excel (.xlsx) file on the page. **Choose a file** also works. Excel uses the first worksheet. Export all open applications so earlier applicants are included.
-2. Open **Office review**. Edit incomplete rows and save. For conflicting applications, compare the records before choosing which row to keep. You can undo corrections in reverse order. Fix malformed CSV column counts in the source.
-3. **Save corrected CSV** downloads a separate copy with your changes. It omits rows you explicitly excluded and keeps unresolved records and duplicates. The CSV contains cell values from the first sheet. Workbook formatting and formulas are lost.
-4. Open a manager's name. **Preview & edit email** lets you change the subject and message. **Copy email** includes both and covers the full list, including rows beyond the first 50. Paste into your email app, move the first line to the subject field and verify the recipient. If copying is blocked, use Ctrl+C or Command+C on the selected draft.
-5. **Follow-up rules** changes the three waiting periods for this tab. Turn off **Count weekends** to count Monday through Friday, including holidays. An edited draft that falls out of date stays available for review. Save any wording you need before refreshing it from the current list.
+2. Start with **Review now**. Select applicants who share a missing manager and choose **Assign selected**. For individual corrections, edit just the missing fields. Compare conflicting rows before choosing which one to keep. **Undo last correction** reverses one change, including a whole bulk assignment.
+3. Use **Continue without these rows** to defer unresolved applications. They stay out of the emails. **Save corrected CSV** downloads a copy containing unresolved rows and exact duplicates, excluding rows you chose to discard. The CSV carries cell values from the first worksheet. Keep the original workbook for formatting and formulas.
+4. Open a manager and choose **Preview & edit email**. Enter an optional recipient, personalize the introduction and copy the subject and message separately. The list updates automatically. **Open email app** uses the default mail application for short drafts. For long messages, use the copy controls to avoid truncation.
+5. After sending through your mail app, choose **Mark as sent**. A changed list flags earlier copies and sent messages for review. **Finish weekly review** shows the number of deferred rows. Download any corrections before leaving.
 
-Reloading clears edits and restores default rules. Save corrections and copy drafts first.
+**Follow-up rules** sets the waiting periods. Turn off weekend counting to count Monday through Friday, including holidays. Only these preferences persist when browser storage is available. Use **Restore defaults** then **Apply rules** to reset them. Drafts, addresses, corrections and progress are temporary. Reloading clears them.
 
 The built-in example uses December 14, 2026. Expect 24 follow-ups (Dana Wu 17 and Mike Torres 7), 18 rows for review, four closed and one duplicate. Files you choose use today's date on your device. Use a single sheet with headers in the first row. Save older .xls workbooks as .xlsx or CSV first.
 

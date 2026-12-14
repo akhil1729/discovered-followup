@@ -33,9 +33,19 @@
 <h1 id="heading"></h1>
 <p id="stats" role="status"></p>
 <p role="status" id="feedback"></p>
-<div class="line" id="changes" hidden><button id="undo">Undo last correction</button><button id="download">Save corrected CSV</button></div>
+<div id="work"><div class="line" id="changes" hidden><button id="undo">Undo last correction</button><button id="download">Save corrected CSV</button></div>
+<div id="review"></div>
+<div id="emails">
+<div class="line"><h2>Manager emails</h2><small id="progress"></small></div>
 <div id="lists"></div>
-<datalist id="owners"></datalist>
+<button class="primary" id="finish">Finish weekly review</button>
+</div>
+<div id="audit"></div></div>
+<section id="summary" hidden>
+<h2>Weekly review complete</h2>
+<p id="summaryText"></p>
+<div class="line"><button id="resume">Return to review</button><button class="primary" id="saveFinal">Save corrected CSV</button></div>
+</section>
 </section>
 <details id="rules"><summary>How are follow-ups flagged?</summary>
 <p><span id="policy"></span> Verify calls and bookings before contacting anyone.</p>

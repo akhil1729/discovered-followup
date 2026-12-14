@@ -85,3 +85,36 @@ form,.preview{background:var(--wash);padding:16px 20px;border-radius:8px;margin:
   .actions{padding:8px}.actions button{font-size:14px}.primary{padding:10px 13px}
 }
 #report:not([hidden]) + #rules{max-width:none}
+h2{font-size:21px;letter-spacing:-.6px;font-weight:620}
+.review>summary,.group>summary,#audit summary,.preview summary,form summary{padding:14px 0}
+.review>summary{color:#774510;font-size:18px}
+.review>summary span{color:var(--blue)}
+#review:not(:empty){border-block:1px solid #e3d6bd;background:#fffbf2;padding:2px 18px;margin-bottom:18px}
+.group{border-top:1px solid #e5ddcd}
+.group summary{justify-content:space-between}
+.decision small,#emails small{margin:0}
+.decision{padding:0 0 6px}
+.group .item{padding:12px 0}
+.group .item>button{margin-left:16px}
+.group .item>.warn{font-size:14px}
+.check{display:flex;align-items:center;gap:10px;margin:4px 0;font-size:16px;cursor:pointer}
+.check input{width:19px;height:19px;accent-color:var(--blue)}
+.bulk{position:sticky;top:0;z-index:1;background:#eef3ff;display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:12px;border:1px solid #cad7f4}
+.bulk label{margin:0}
+.bulk>div{flex:1;min-width:180px}
+.choice{border-left:2px solid #cfc6b3;padding-left:12px;margin:10px 0}
+.preview textarea{height:92px}
+.preview pre{max-height:280px;overflow:auto;white-space:pre-wrap;font:inherit;overflow-wrap:anywhere}
+#lists .preview summary{font-size:15px;padding:10px 0}
+#lists .warn{color:#904607}
+#lists .sent{color:#146342;font-weight:600}
+#lists>details>small:not(:empty){display:block;padding:8px 0;color:#1749a9}
+#finish,#audit{margin:20px 0}
+#summary{padding:20px;background:var(--wash)}
+#summary h2{margin-top:0}
+#lists summary span{max-width:60%}
+@media(max-width:600px){.bulk{position:static;gap:8px}#review:not(:empty){padding-inline:10px}.actions{justify-content:start}.decision{gap:2px}}
+.group summary span{margin-left:auto}
+#review:has(.review[open]) .decision{position:sticky;bottom:0;background:#fffbf2;border-top:1px solid #e5ddcd;padding:8px 0}
+#review .review>summary span{font-weight:600}
+@media(max-width:560px){#review:has(.review[open]) .decision{position:static}}

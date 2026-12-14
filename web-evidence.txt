@@ -1,7 +1,15 @@
 sample.xlsx 24 follow-ups 47 rows · 18 for office review · 4 closed or below threshold · 1 duplicate
 sample.csv 24 follow-ups 47 rows · 18 for office review · 4 closed or below threshold · 1 duplicate
 messy.csv 3 follow-ups 7 rows · 2 for office review · 1 closed or below threshold · 1 duplicate
-Manager isolation passed
-Subject, body, weekday counting, custom thresholds, correction, stale draft protection, refresh and undo passed
+Email isolation, edits, separate copying, updated copied and sent drafts, date correction, rules and undo passed
+Bulk assign, similar-name suggestion, undo, conflict comparison, deferral, completion and resume passed
 Conflict resolution and corrected CSV round trip passed
 Empty file, reset, 10,001 rows, pagination and full draft passed
+
+Browser walkthrough on December 14, 2026
+- Loaded sample.xlsx through the file picker. Saw 24 follow-ups and 18 rows for review.
+- Assigned rows 8 and 10 to Dana Wu as a test. Saw 26 follow-ups and 16 rows for review.
+- Deferred the remaining rows. Verified long email guidance and separate copying.
+- Simulated two sent confirmations. The finish screen reported 26 follow-ups, two managers and 16 deferred rows.
+- A separate sample run verified typo suggestions, one-field editing, conflict selection and undo, personalized copy updates, CSV download, restart and saved rules after a reload.
+- This was a simulated office manager walkthrough. No messages were sent.

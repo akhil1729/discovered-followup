@@ -134,10 +134,13 @@ function issue(card,row) {
   add(card,"b","Row "+row.number+" · "+row.issues.join(", "));
   add(card,"small",row.values.filter(Boolean).join(" · "));
 }
-function canReplace() {
-  return (!el("lists").querySelector("form") && !history.length && ![...drafts.values()].some(d=>d.edited)) ||
-    confirm("Leave this report? Unsaved corrections and edited emails will be cleared.");
-}
+const pending = new Set();
+const skipped = new Set();
+let savedRevision;
+let deferred=false;
+let finished=false;
+const rulesKey="hiring-desk.rules.v1";
+
 function action(parent,label,fn,style="") {
   const button=add(parent,"button",label,style);
   button.type="button";
@@ -149,151 +152,375 @@ function field(parent,label,value,tag="input") {
   control.value=value;
   return control;
 }
+function notice(message){
+  el("feedback").textContent=message;
+}
+function dirty(){
+  return history.at(-1)!==savedRevision || (!finished && (pending.size ||
+    el("review").querySelector("form") || [...drafts.values()].some(d=>d.edited || d.last)));
+}
+function canReplace(){
+  return !dirty() || confirm("Leave this report? Changes since the last export, email drafts and progress will be cleared.");
+}
 function canDiscardForm(){
-  return !el("lists").querySelector("form") || confirm("Discard the open correction?");
+  return (!el("review").querySelector("form") && !pending.size) ||
+    confirm("Clear the open edit or selection?");
 }
-function change(number,values,discard=[]) {
+function change(edits,discard=[],message="Correction saved.") {
   const {rows,data}=currentFile;
-  const previous=rows[number-1];
-  const next=previous.slice();
-  data.indexes.forEach((index,i)=>next[index]=values[i]);
-  history.push({number,previous,discard});
-  rows[number-1]=next;
-  discard.forEach(n=>excluded.add(n));
-  refresh("Updated row "+number+". Lists recalculated.",true);
-}
-function editCard(card,row) {
-  issue(card,row);
-  const {number,values,conflict}=row;
-  if (row.issues.includes("Check column count")) {
-    add(card,"small","Check separators in the source CSV and reopen it.");
-    return;
+  const previous=edits.map(([n])=>[n,rows[n-1]]);
+  for (const [n,values] of edits) {
+    const next=rows[n-1].slice();
+    values.forEach((value,i)=>{if(value!==undefined) next[data.indexes[i]]=value});
+    rows[n-1]=next;
   }
-  const controls=add(card,"div","","line");
-  action(controls,"Edit row "+number,()=>{
-    if (el("lists").querySelector("form")) {
-      el("lists").querySelector("form input").focus();
-      el("feedback").textContent="Save or cancel the open correction first.";
+  history.push({previous,discard});
+  discard.forEach(n=>excluded.add(n));
+  refresh(message,true);
+}
+function ownerPicker(parent) {
+  const select=field(parent,"Hiring manager","","select");
+  add(select,"option","Choose a manager").value="";
+  const names=[...currentFile.data.managers.keys()].sort();
+  for (const name of names) add(select,"option",name).value="name:"+name;
+  add(select,"option","+ Add another manager").value="new";
+  const custom=field(parent,"New manager’s name","");
+  const hint=add(parent,"div","","suggestion");
+  function update(){
+    const adding=select.value==="new";
+    custom.parentElement.hidden=!adding;
+    custom.required=adding;
+    select.required=true;
+    hint.replaceChildren();
+    if (adding) custom.focus();
+  }
+  select.onchange=update;
+  custom.oninput=()=>{
+    hint.replaceChildren();
+    const term=custom.value.trim().toLowerCase();
+    if (!term) return;
+    const similar=names.find(name=>{
+      const other=name.toLowerCase();
+      if(Math.abs(other.length-term.length)>1) return false;
+      const [longer,shorter]=other.length>=term.length?[other,term]:[term,other];
+      let i=0;
+      while(i<shorter.length && longer[i]===shorter[i]) i++;
+      return longer.slice(i+1)===shorter.slice(i+(other.length===term.length?1:0));
+    });
+    if(similar) action(hint,"Use existing manager "+similar,()=>{
+      select.value="name:"+similar;
+      update();
+    });
+  };
+  update();
+  return ()=>{
+    if(select.value!=="new") return select.value.slice(5);
+    const name=custom.value.trim().replace(/\s+/g," ");
+    const match=names.find(n=>n.toLowerCase()===name.toLowerCase());
+    if(match) return match;
+    return name && confirm("Create a separate email list for "+name+"?")?name:"";
+  };
+}
+
+function editRow(card,row){
+  if(!canDiscardForm()) return;
+  el("review").querySelector("form")?.remove();
+  clearSelection();
+  const form=add(card,"form");
+  const inputs=[];
+  const grid=add(form,"div","","grid");
+  const extra=add(form,"details");
+  add(extra,"summary","Edit other details");
+  const more=add(extra,"div","","grid");
+  let manager;
+  fields.forEach((label,i)=>{
+    const old=row.values[i];
+    const needed=!old || (i===1 && row.issues.includes("Check email")) ||
+      (i===4 && !rules.has(row.stage) && !closed.has(row.stage)) ||
+      (i===5 && !(row.age>=0));
+    const parent=needed?grid:more;
+    if(i===3){
+      manager=ownerPicker(parent);
+      if(old) parent.querySelector("select").value="name:"+old;
       return;
     }
-    controls.hidden=true;
-    const form=add(card,"form");
-    const grid=add(form,"div","","grid");
-    const inputs=fields.map((name,i)=>{
-      const input=field(grid,name,values[i],i===4?"select":"input");
-      input.required=true;
-      if (i===1) input.type="email";
-      if (i===3) input.setAttribute("list","owners");
-      if (i===4) {
-        add(input,"option","Choose a status").value="";
-        for (const status of [...rules.keys(),...closed]) {
-          const opt=add(input,"option",status.replace(/\b\w/g,c=>c.toUpperCase()));
-          opt.value=status===values[i].toLowerCase()?values[i]:opt.textContent;
-          opt.selected=status===values[i].toLowerCase();
-        }
+    const input=field(parent,label,old,i===4?"select":"input");
+    inputs[i]=input;
+    input.required=true;
+    if(i===1) input.type="email";
+    if(i===4){
+      add(input,"option","Choose status").value="";
+      for(const stage of [...rules.keys(),...closed]){
+        const option=add(input,"option",stage.replace(/\b\w/g,c=>c.toUpperCase()));
+        option.value=stage===row.stage?old:option.textContent;
+        option.selected=stage===row.stage;
       }
-      if (i===5) {
-        input.type="date";
-        input.max=currentFile.today;
-        const parsed=day(values[i]);
-        input.value=Number.isFinite(parsed)?new Date(parsed*86400000).toISOString().slice(0,10):"";
-      }
-      return input;
-    });
-    const bar=add(form,"div","","line");
-    action(bar,"Cancel",()=>{form.remove();controls.hidden=false});
-    add(bar,"button","Save correction","primary");
-    form.onsubmit=e=>{
-      e.preventDefault();
-      change(number,inputs.map(input=>input.value.trim()));
-    };
-    (inputs.find(input=>!input.validity.valid)||inputs[0]).focus();
+    }
+    if(i===5){
+      input.type="date";
+      input.max=currentFile.today;
+      input.value=Number.isFinite(day(old))?new Date(day(old)*86400000).toISOString().slice(0,10):"";
+    }
   });
-  if (conflict) {
-    const others=conflict.filter(r=>r!==row).map(r=>r.number);
-    action(controls,"Keep row "+number,()=>{
-      if (canDiscardForm() && confirm("Keep row "+number+" and exclude rows "+others.join(", ")+" from this report and corrected CSV?")) {
-        change(number,values,others);
+  if(!grid.children.length) extra.open=true;
+  form.addEventListener("invalid",e=>{if(extra.contains(e.target))extra.open=true},true);
+  const bar=add(form,"div","","line");
+  action(bar,"Cancel",()=>form.remove());
+  add(bar,"button","Save correction","primary");
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const owner=manager();
+    if(!owner) return;
+    const values=row.values.map((value,i)=>i===3?owner:inputs[i].value.trim());
+    if(values[5]===row.values[5].split(" ")[0]) values[5]=row.values[5];
+    change([[row.number,values]],[],"Updated "+values[0]+" (row "+row.number+").");
+  };
+  form.querySelector("input:not([type=hidden]),select")?.focus();
+}
+function clearSelection(){
+  pending.clear();
+  el("review").querySelectorAll("input[type=checkbox]").forEach(c=>c.checked=false);
+  el("bulk").hidden=true;
+}
+function bulkControls(box){
+  const bar=add(box,"div","","bulk");
+  bar.id="bulk";
+  bar.hidden=true;
+  const count=add(bar,"strong");
+  const picker=add(bar,"div");
+  const owner=ownerPicker(picker);
+  action(bar,"Assign selected",()=>{
+    if(![...picker.querySelectorAll("input,select")].every(input=>input.reportValidity()))return;
+    const name=owner();
+    if(!name || !pending.size) return;
+    if(!confirm("Assign "+pending.size+" selected applications to "+name+"?"))return;
+    change([...pending].map(n=>[n,[,,,name]]),[],"Assigned "+pending.size+" to "+name+".");
+  },"primary");
+  action(bar,"Clear selection",clearSelection);
+  return (card,row)=>{
+    const label=add(card,"label","","check");
+    const check=add(label,"input");
+    check.type="checkbox";
+    add(label,"span",(row.values[0]||"Unnamed applicant")+" · "+row.values[2]);
+    check.onchange=()=>{
+      if(el("review").querySelector("form")){
+        check.checked=false;
+        el("review").querySelector("form").scrollIntoView?.();
+        notice("Save or cancel the open edit first.");
+        return;
       }
+      if(check.checked) pending.add(row.number);
+      else pending.delete(row.number);
+      count.textContent=pending.size+" selected";
+      bar.hidden=!pending.size;
+    };
+  };
+}
+function reviewPanel(data,open){
+  const root=el("review");
+  root.replaceChildren();
+  if(!data.review.length) return;
+  const box=add(root,"details","","review");
+  const summary=add(box,"summary",data.review.length+(data.review.length===1?" row needs review":" rows need review"));
+  add(summary,"span",deferred?"Deferred":"Review now");
+  const selectable=bulkControls(box);
+  const groups=new Map();
+  for(const row of data.review){
+    if(row.conflict && row!==row.conflict[0])continue;
+    const key=row.conflict?"Conflicting applications":row.issues.includes("Missing Hiring Manager")?"Missing manager":
+      row.issues.some(issue=>/date/i.test(issue))?"Missing or invalid date":"Other issues";
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(row);
+  }
+  for(const [title,items] of groups){
+    const group=add(box,"details","","group");
+    const size=items.reduce((n,item)=>n+(item.conflict?.length || 1),0);
+    const label=add(group,"summary",title);
+    group.dataset.title=title;
+    add(label,"span",size+(size===1?" row":" rows"));
+    if(title==="Conflicting applications"){
+      items.sort((a,b)=>Number(skipped.has(a.number))-Number(skipped.has(b.number)));
+    }
+    if(title==="Missing manager") add(group,"p","Select applicants who share a manager to assign them together.");
+    paginate(group,items,(card,row)=>{
+      const [name,email,job,owner,status,date]=row.values;
+      if(row.conflict){
+        add(card,"b",name+" · "+job);
+        const note=add(card,"small",email+" · Choose the current application or leave it for later.");
+        if(skipped.has(row.number))note.textContent=email+" · Deferred for verification";
+        for(const entry of row.conflict){
+          const line=add(card,"div","","line choice");
+          const info=add(line,"div");
+          add(info,"b",(entry.values[4]||"No status")+" · "+(entry.values[5].replace(/ 00:00:00$/,"")||"No date"));
+          add(info,"small",entry.values[0]+" · "+(entry.owner||"Unassigned")+" · Row "+entry.number);
+          action(line,"Keep row "+entry.number,()=>{
+            if(!canDiscardForm())return;
+            const others=row.conflict.filter(r=>r!==entry).map(r=>r.number);
+            if(confirm("Keep row "+entry.number+" and exclude "+others.join(", ")+" from this report and corrected CSV?")){
+              change([],others,"Kept row "+entry.number+". Excluded "+others.join(", ")+".");
+            }
+          });
+        }
+        if(!skipped.has(row.number))action(card,"Skip for now",event=>{
+          skipped.add(row.number);
+          card.parentElement.append(card);
+          note.textContent=email+" · Deferred for verification";
+          event.currentTarget.remove();
+        });
+        return;
+      }
+      if(row.issues.includes("Check column count")){
+        issue(card,row);
+        add(card,"small","Fix the column count in the source CSV.");
+        return;
+      }
+      if(!owner) selectable(card,row);
+      else add(card,"b",[name,job,owner].filter(Boolean).join(" · "));
+      add(card,"small",[email,status,date.replace(/ 00:00:00$/,""),"Row "+row.number].filter(Boolean).join(" · "));
+      add(card,"span",row.issues.join(", "),"warn");
+      action(card,"Edit row "+row.number,()=>editRow(card,row));
     });
   }
+  box.open=open;
+  const line=add(root,"div","","line decision");
+
+  add(line,"small","These rows are left out of manager emails.");
+  if(!deferred)action(line,"Continue without these rows",()=>{
+    if(!canDiscardForm())return;
+    deferred=true;
+    refresh("Review deferred. You can return to it any time.");
+  });
+}
+function progress(){
+  let sent=0,total=0;
+  for(const [owner,rows] of currentFile.data.managers){
+    if(!rows.length)continue;
+    total++;
+    if(drafts.get(owner)?.state==="Sent")sent++;
+  }
+  el("progress").textContent=sent+" of "+total+" managers marked sent";
+  el("finish").hidden=sent!==total || (currentFile.data.review.length>0 && !deferred);
+  return {sent,total};
 }
 function managerPanel(owner,rows,today) {
-  const box=panel(owner, rows.length===1?"1 follow-up":rows.length+" follow-ups");
-  if (!rows.length) {
-    add(box,"p","No follow-ups due for this manager.");
+  if(!rows.length && !drafts.get(owner)?.last)return;
+  const box=panel(owner, "");
+  const badge=box.querySelector("summary span");
+  const duration=n=>n+(prefs.weekends?" day":" weekday")+(n===1?"":"s");
+  const list=rows.map(({values:[name,email,job],age,reason,action})=>
+    name+" — "+job+" ("+email+")\n"+duration(age)+" in status · "+reason+"\n"+action).join("\n\n");
+  const draft=drafts.get(owner)||{
+    to:"",subject:"Weekly follow-up — "+today,greeting:"Hi "+owner+",",
+    intro:"Please review these applications as of "+today+". Check recent activity before reaching out.",
+    closing:"Thanks!",state:"Prepare email"
+  };
+  drafts.set(owner,draft);
+  const message=()=>[draft.greeting,draft.intro,list,draft.closing].filter(Boolean).join("\n\n");
+  const signature=()=>JSON.stringify([draft.to,draft.subject,message()]);
+  const warning=add(box,"p","","warn");
+  function sync(initial=false){
+    const changed=draft.last && draft.last!==signature();
+    draft.state=changed?"Updated since "+draft.kind:draft.last?draft.status:"Prepare email";
+    warning.hidden=!changed;
+    warning.textContent=changed?"This version has changed. Review it before following up again.":"";
+    badge.textContent=rows.length+(rows.length===1?" applicant · ":" applicants · ")+draft.state;
+    badge.className=changed?"warn":draft.state==="Sent"?"sent":"";
+    if(!initial)progress();
+  }
+  sync(true);
+  if(!rows.length){
+    add(box,"p","No follow-ups remain. Check any earlier message to this manager.");
     return;
   }
-  const unit=prefs.weekends?"day":"weekday";
-  const duration=n=>n+" "+unit+(n===1?"":"s");
-  const standard=()=>["Hi "+owner+",","Please review these applications as of "+today+". Check recent activity before reaching out.",
-    ...rows.map(({values:[name,email,job],age,reason,action})=>
-      name+" — "+job+" ("+email+")\n"+duration(age)+" in status · "+reason+"\n"+action)].join("\n\n");
-  const subject="Weekly follow-up — "+today;
   const bar=add(box,"div","","line actions");
   const editor=add(box,"div","","preview");
   editor.hidden=true;
-  const existing=drafts.get(owner);
-  const stale=existing?.edited && existing.original!==standard();
-  let needsRefresh=Boolean(stale);
-  let draft=existing;
-  function ensureDraft() {
-    if (!draft || !draft.edited) {
-      const original=standard();
-      draft={original,body:original,subject,edited:false};
-      drafts.set(owner,draft);
-    }
-    return draft;
-  }
-  const edit=action(bar,"Preview & edit email",()=>{
+  const response=add(box,"small");
+  response.setAttribute("role","status");
+  const toggle=action(bar,"Preview & edit email",()=>{
     editor.hidden=!editor.hidden;
-    edit.textContent=editor.hidden?"Preview & edit email":"Close preview";
-    if (editor.hidden || editor.children.length) return;
-    ensureDraft();
-    const title=field(editor,"Subject",draft.subject);
-    const body=field(editor,"Message for "+owner,draft.body,"textarea");
-    title.oninput=body.oninput=()=>{
-      bar.querySelector("textarea")?.remove();
-      draft.subject=title.value;
-      draft.body=body.value;
-      draft.edited=true;
-      copy.disabled=!body.value.trim() || !title.value.trim() || needsRefresh;
-    };
-    if(stale) add(editor,"p","The list changed. Save any wording you want to keep, then refresh the email before copying.","warn");
-    action(editor,"Refresh from current list",()=>{
-      if (draft.edited && !confirm("Replace this edited draft with the current candidate list?")) return;
-      bar.querySelector("textarea")?.remove();
-      draft.edited=false;
-      ensureDraft();
-      body.value=draft.body;
-      title.value=draft.subject;
-      needsRefresh=false;
-      copy.disabled=false;
-      editor.querySelector(".warn")?.remove();
-      warning?.remove();
-      box.querySelector("summary span").textContent=rows.length===1?"1 follow-up":rows.length+" follow-ups";
+    quickCopy.hidden=!editor.hidden;
+    toggle.textContent=editor.hidden?"Preview & edit email":"Close preview";
+    if(editor.children.length)return;
+    function edit(label,key,type="input"){
+      const input=field(editor,label,draft[key],type==="textarea"?"textarea":"input");
+      if(type==="email")input.type="email";
+      input.oninput=()=>{
+        draft[key]=input.value;
+        draft.edited=true;
+        response.textContent="";
+        box.querySelector(".fallback")?.remove();
+        sync();
+        sent.textContent=draft.state==="Sent"?"Undo sent":"Mark as sent";
+      };
+      return input;
+    }
+    const to=edit("To (optional email address)","to","email");
+    edit("Subject","subject");
+    action(editor,"Copy subject",()=>copy(draft.subject,"Subject"));
+    edit("Greeting","greeting");
+    edit("Introduction","intro","textarea");
+    const generated=add(editor,"details");
+    add(generated,"summary","Candidate list · "+rows.length+" (updates automatically)");
+    add(generated,"pre",list);
+    edit("Closing","closing","textarea");
+    const controls=add(editor,"div","","line");
+    action(controls,"Copy message",()=>copy(message(),"Message","copy"),"primary");
+    action(controls,"Open email app",()=>{
+      if(!to.reportValidity())return;
+      if(!draft.subject.trim()){response.textContent="Enter a subject first.";return}
+      const url="mailto:"+encodeURIComponent(draft.to)+"?subject="+encodeURIComponent(draft.subject)+"&body="+encodeURIComponent(message());
+      if(url.length>1900){
+        response.textContent="This draft may be cut off by your email app. Copy the subject and message separately.";
+        response.scrollIntoView?.({block:"nearest"});
+        return;
+      }
+      if(draft.state!=="Sent")record("email handoff","Opened draft");
+      const link=document.createElement("a");
+      link.href=url;
+      link.click();
+      response.textContent="Verify the recipient in your email app. If it didn’t open, use Copy message.";
     });
   });
-  const copy=action(bar,"Copy email",async()=>{
-    const message=ensureDraft();
-    const text="Subject: "+message.subject+"\n\n"+message.body;
-    try {
+  function record(kind,status){
+    draft.last=signature();
+    draft.status=status;
+    draft.kind=kind;
+    sync();
+    sent.textContent=status==="Sent"?"Undo sent":"Mark as sent";
+    if(status==="Sent"){
+      box.open=false;
+      box.querySelector("summary").focus();
+    }
+  }
+  async function copy(text,label,kind){
+    const original=signature();
+    box.querySelector(".fallback")?.remove();
+    try{
       await navigator.clipboard.writeText(text);
-      copy.textContent="Email copied";
-      setTimeout(()=>copy.textContent="Copy email",2200);
-    } catch {
-      const area=bar.querySelector("textarea") || add(bar,"textarea");
+      if(!box.isConnected || original!==signature())return;
+      response.textContent=label+" copied";
+      if(kind && draft.state!=="Sent")record(kind,"Copied");
+    }catch{
+      const area=add(bar,"textarea","","fallback");
       area.value=text;
       area.readOnly=true;
       area.select();
-      copy.textContent="Press Ctrl+C or ⌘C";
+      response.textContent="Press Ctrl+C or ⌘C to copy the selected text.";
     }
-  },"primary");
-  copy.setAttribute("aria-label","Copy email for "+owner);
-  copy.disabled=Boolean(stale || (existing?.edited && (!existing.subject.trim() || !existing.body.trim())));
-  const warning=stale?add(box,"p","List changed. Open the preview to refresh your draft.","warn"):null;
-  const countLabel=box.querySelector("summary span");
-  if (stale) countLabel.textContent+=" · Refresh email";
+  }
+  const quickCopy=action(bar,"Copy message",()=>copy(message(),"Message","copy"),"primary");
+  const sent=action(bar,draft.state==="Sent"?"Undo sent":"Mark as sent",()=>{
+    if(draft.state==="Sent"){
+      draft.last=null;
+      sync();
+      sent.textContent="Mark as sent";
+      response.textContent="Sent status removed.";
+    }else if(confirm("Have you sent this version to "+owner+"? This only records your progress.")){
+      record("sending","Sent");
+      response.textContent="Marked as sent.";
+    }
+  });
   paginate(box,rows,(card,row)=>{
     const [name,email,job,,,date]=row.values;
     const line=add(card,"div","","line");
@@ -305,44 +532,63 @@ function managerPanel(owner,rows,today) {
 }
 function refresh(message="",openReview=false) {
   const {rows,today,excel,name}=currentFile;
+  const opened=[...el("review").querySelectorAll(".group[open]")].map(node=>node.dataset.title);
   const data=analyze(rows,today,excel);
   currentFile.data=data;
+  pending.clear();
   const {managers,review,duplicates,notes,count,clear,total}=data;
   el("lists").replaceChildren();
-  el("owners").replaceChildren();
   el("source").textContent=name+" · "+today;
   el("heading").textContent=count===1?"1 follow-up":count+" follow-ups";
   el("stats").textContent=total+" rows · "+review.length+" for office review · "+clear+" closed or below threshold · "+duplicates.length+(duplicates.length===1?" duplicate":" duplicates")+(excluded.size?" · "+excluded.size+" excluded":"");
-  el("feedback").textContent=message;
-  if (openReview) el("feedback").scrollIntoView?.({block:"nearest"});
-  el("changes").hidden=!history.length;
-  for (const [owner,list] of [...managers].sort(([a],[b])=>a.localeCompare(b))) {
-    add(el("owners"),"option").value=owner;
-    managerPanel(owner,list,today);
+  notice(message);
+  el("changes").hidden=!history.length && !savedRevision;
+  el("undo").hidden=!history.length;
+  reviewPanel(data,openReview);
+  for(const group of el("review").querySelectorAll(".group")){
+    if(opened.includes(group.dataset.title))group.open=true;
   }
-  if (review.length) {
-    const box=panel("Office review",review.length===1?"1 row":review.length+" rows");
-    box.className="review";
-    add(box,"p","Correct missing details or choose which conflicting row to keep.");
-    paginate(box,review,editCard);
-    box.open=openReview;
-  }
-  if (duplicates.length) {
-    const box=panel("Duplicates",String(duplicates.length));
-    box.className="duplicates";
+  el("emails").hidden=Boolean(review.length && !deferred);
+  for(const [owner,list] of [...managers].sort(([a],[b])=>a.localeCompare(b))) managerPanel(owner,list,today);
+  for(const [owner,draft] of drafts)if(draft.last && !managers.has(owner))managerPanel(owner,[],today);
+  progress();
+  el("audit").replaceChildren();
+  if(duplicates.length){
+    const box=add(el("audit"),"details","","duplicates");
+    add(box,"summary","Duplicates ("+duplicates.length+")");
     paginate(box,duplicates,issue);
   }
-  for (const note of notes) add(el("lists"),"p",note);
+  for(const note of notes)add(el("audit"),"p",note);
   el("start").hidden=true;
   el("report").hidden=false;
+  if(openReview)el("feedback").scrollIntoView?.({block:"nearest"});
 }
 el("undo").onclick=()=>{
-  if (!canDiscardForm()) return;
-  const {number,previous,discard}=history.pop();
-  currentFile.rows[number-1]=previous;
+  if(!canDiscardForm())return;
+  const {previous,discard}=history.pop();
+  for(const [number,row] of previous)currentFile.rows[number-1]=row;
   discard.forEach(n=>excluded.delete(n));
-  refresh("Undid the change to row "+number+".",true);
+  refresh("Last correction undone.",true);
 };
+el("finish").onclick=()=>{
+  if(!canDiscardForm())return;
+  const {sent}=progress();
+  const {count,review}=currentFile.data;
+  finished=true;
+  el("work").hidden=true;
+  el("heading").scrollIntoView?.({block:"nearest"});
+  el("summary").hidden=false;
+  el("summaryText").textContent=count+" follow-ups · "+sent+" managers marked sent · "+review.length+" rows deferred";
+  el("saveFinal").hidden=!history.length && !savedRevision && !review.length;
+  notice(history.at(-1)!==savedRevision?"Save your corrected CSV before leaving.":"");
+};
+el("resume").onclick=()=>{
+  finished=false;
+  el("summary").hidden=true;
+  el("work").hidden=false;
+  notice("");
+};
+el("saveFinal").onclick=()=>el("download").click();
 el("download").onclick=()=>{
   const rows=currentFile.rows.filter((_,i)=>!excluded.has(i+1)).map(row=>
     row.map(value=>value instanceof Date?value.toISOString().slice(0,10):value));
@@ -351,6 +597,8 @@ el("download").onclick=()=>{
   link.href=URL.createObjectURL(file);
   link.download="corrected-"+currentFile.today+".csv";
   link.click();
+  savedRevision=history.at(-1);
+  notice("CSV download requested · "+currentFile.data.review.length+" rows still need review. Drafts stay in this tab.");
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 };
 function setForm(values) {
@@ -360,6 +608,10 @@ function setForm(values) {
 function describe() {
   el("policy").textContent="Flag completed assessments at "+prefs.assessment+", interview requests at "+prefs.interview+" and other active stages at "+prefs.other+(prefs.weekends?" calendar days.":" weekdays.");
 }
+try{
+  const saved=JSON.parse(localStorage.getItem(rulesKey));
+  if(saved && typeof saved.weekends==="boolean" && ["assessment","interview","other"].every(key=>Number.isInteger(saved[key]) && saved[key]>=1 && saved[key]<=365)) prefs=saved;
+}catch{}
 describe();
 el("configure").onclick=()=>{
   setForm(prefs);
@@ -374,7 +626,13 @@ el("settings").onsubmit=e=>{
   prefs.weekends=el("weekends").checked;
   describe();
   el("configure").click();
-  if (currentFile) refresh("Rules applied. "+el("policy").textContent);
+  let feedback="Rules saved in this browser.";
+  try{localStorage.setItem(rulesKey,JSON.stringify(prefs))}
+  catch{feedback="Rules applied for this tab only."}
+  if(currentFile){
+    if(finished)el("resume").click();
+    refresh(feedback+" "+el("policy").textContent);
+  }else el("error").textContent=feedback;
 };
 function csv(text) {
   const parsed=Papa.parse(text,{delimiter:",",skipEmptyLines:false});
@@ -384,7 +642,7 @@ function csv(text) {
 }
 let version=0;
 window.addEventListener("beforeunload",event=>{
-  if (history.length || [...drafts.values()].some(d=>d.edited) || el("lists").querySelector("form")) {
+  if (dirty()) {
     event.preventDefault();
     event.returnValue=true;
   }
@@ -396,7 +654,16 @@ function reset(){
   excluded.clear();
   drafts.clear();
   el("feedback").textContent="";
-  el("owners").replaceChildren();
+  pending.clear();
+  skipped.clear();
+  savedRevision=undefined;
+  finished=false;
+  deferred=false;
+  el("work").hidden=false;
+  el("summary").hidden=true;
+  el("review").replaceChildren();
+  el("summaryText").textContent="";
+  el("audit").replaceChildren();
   el("source").textContent="";
   el("settings").hidden=true;
   el("configure").setAttribute("aria-expanded","false");
