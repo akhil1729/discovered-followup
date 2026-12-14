@@ -15,7 +15,7 @@ const months = "January February March April May June July August September Octo
 
 function day(value) {
   let year,month,date;
-  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}( [0-2]\d:[0-5]\d:[0-5]\d)?$/.test(value)) {
+  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}( (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)?$/.test(value)) {
     [year,month,date] = value.split(" ")[0].split(/[-/]/).map(Number);
   } else if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(value)) {
     [month,date,year] = value.split("/").map(Number);
@@ -48,7 +48,11 @@ function elapsed(start,end) {
   }
   return result;
 }
-function analyze(source, today, excel) {
+function normalized(value) {
+  return value.trim().replace(/\s+/g," ").toLowerCase();
+}
+function analyze(source, today, excel, omitted=excluded) {
+  const managerNames=new Map();
   const rows=source.slice();
   const headers = (rows.shift() || []).map(v=>String(v??"").trim().toLowerCase());
   if (!headers.some(Boolean) || !rows.length) throw Error("No applicants found. Choose an export with a header and applicant rows.");
@@ -62,28 +66,32 @@ function analyze(source, today, excel) {
   const reportDay = day(today);
   rows.forEach((row,i)=>{
     const number = i+2;
-    if (excluded.has(number)) return;
-    if (!excel && row.length!==headers.length) {
-      review.push({number,values:row,issues:["Check column count"]});
-      return;
-    }
+    if (omitted.has(number)) return;
     const values = indexes.map(j=>row[j] instanceof Date ? row[j].toISOString().slice(0,10) : String(row[j]??"").trim());
-    const [,email,job,owner,status,raw] = values;
+    const [,email,job,manager,status,raw] = values;
+    const ownerKey=normalized(manager);
+    if(manager && !managerNames.has(ownerKey)) managerNames.set(ownerKey,manager.replace(/\s+/g," "));
+    const owner=managerNames.get(ownerKey)||"";
     const stage = status.toLowerCase();
     const issues = fields.filter((_,j)=>!values[j]).map(f=>"Missing "+f);
+    // An incomplete row can still contradict another status for the same job.
+    if (!excel && row.length!==headers.length) issues.push("Check column count");
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) issues.push("Check email");
     if (status && !rules.has(stage) && !closed.has(stage)) issues.push("Unknown status");
-    const age = elapsed(day(raw),reportDay);
+    const parsedDay=day(raw);
+    const age = elapsed(parsedDay,reportDay);
     if (raw && !(age>=0)) issues.push("Invalid or future date");
     if (owner && !managers.has(owner)) managers.set(owner,[]);
     const key = email && job ? JSON.stringify([email.toLowerCase(),job.toLowerCase()]) : number;
     if (!groups.has(key)) groups.set(key,[]);
-    groups.get(key).push({number,values,issues,owner,age,stage});
+    const comparison=[values[0],email.toLowerCase(),job.toLowerCase(),ownerKey,stage,
+      Number.isFinite(parsedDay)?parsedDay:raw,issues.includes("Check column count")];
+    groups.get(key).push({number,values,issues,owner,age,stage,comparison});
   });
   let clear=0, count=0;
   for (const group of groups.values()) {
     const first = group[0];
-    if (group.some(row=>row.values.some((v,i)=>v!==first.values[i]))) {
+    if (group.some(row=>row.comparison.some((v,i)=>v!==first.comparison[i]))) {
       for (const row of group) {
         row.conflict=group;
         row.issues.unshift("Conflicting application");
@@ -149,11 +157,29 @@ function action(parent,label,fn,style="") {
 }
 function field(parent,label,value,tag="input") {
   const control=add(add(parent,"label",label),tag);
+  control.autocomplete="off";
+  control.spellcheck=false;
   control.value=value;
   return control;
 }
 function notice(message){
   el("feedback").textContent=message;
+}
+function readyToSave(){
+  const form=el("review").querySelector("form");
+  if(!form && !pending.size)return true;
+  const target=form || el("bulk");
+  for(let node=target;node;node=node.parentElement){
+    if(node.tagName==="DETAILS") node.open=true;
+  }
+  const prompt=form?"Save or cancel the open correction first.":"Assign or clear the selected applicants first.";
+  notice(prompt);
+  target.querySelector("input, select, button")?.focus();
+  return false;
+}
+function focusOn(node){
+  node.tabIndex=-1;
+  node.focus();
 }
 function dirty(){
   return history.at(-1)!==savedRevision || (!finished && (pending.size ||
@@ -247,7 +273,7 @@ function editRow(card,row){
     const parent=needed?grid:more;
     if(i===3){
       manager=ownerPicker(parent);
-      if(old) parent.querySelector("select").value="name:"+old;
+      if(old) parent.querySelector("select").value="name:"+row.owner;
       return;
     }
     const input=field(parent,label,old,i===4?"select":"input");
@@ -278,8 +304,9 @@ function editRow(card,row){
     const owner=manager();
     if(!owner) return;
     const values=row.values.map((value,i)=>i===3?owner:inputs[i].value.trim());
-    if(values[5]===row.values[5].split(" ")[0]) values[5]=row.values[5];
-    change([[row.number,values]],[],"Updated "+values[0]+" (row "+row.number+").");
+    if(day(values[5])===day(row.values[5]))values[5]=row.values[5];
+    const edits=values.map((value,i)=>value===row.values[i] || (i===3 && value===row.owner)?undefined:value);
+    change([[row.number,edits]],[],"Updated "+values[0]+" (row "+row.number+").");
   };
   form.querySelector("input:not([type=hidden]),select")?.focus();
 }
@@ -358,7 +385,7 @@ function reviewPanel(data,open){
           const line=add(card,"div","","line choice");
           const info=add(line,"div");
           add(info,"b",(entry.values[4]||"No status")+" · "+(entry.values[5].replace(/ 00:00:00$/,"")||"No date"));
-          add(info,"small",entry.values[0]+" · "+(entry.owner||"Unassigned")+" · Row "+entry.number);
+          add(info,"small",entry.values.slice(0,3).join(" · ")+" · "+(entry.owner||"Unassigned")+" · Row "+entry.number);
           action(line,"Keep row "+entry.number,()=>{
             if(!canDiscardForm())return;
             const others=row.conflict.filter(r=>r!==entry).map(r=>r.number);
@@ -369,7 +396,7 @@ function reviewPanel(data,open){
         }
         if(!skipped.has(row.number))action(card,"Skip for now",event=>{
           skipped.add(row.number);
-          card.parentElement.append(card);
+          card.parentElement.insertBefore(card,card.parentElement.querySelector(":scope > button"));
           note.textContent=email+" · Deferred for verification";
           event.currentTarget.remove();
         });
@@ -404,7 +431,7 @@ function progress(){
     total++;
     if(drafts.get(owner)?.state==="Sent")sent++;
   }
-  el("progress").textContent=sent+" of "+total+" managers marked sent";
+  el("progress").textContent=!total?"No manager emails needed":sent+" of "+total+" managers marked sent";
   el("finish").hidden=sent!==total || (currentFile.data.review.length>0 && !deferred);
   return {sent,total};
 }
@@ -481,7 +508,7 @@ function managerPanel(owner,rows,today) {
         response.scrollIntoView?.({block:"nearest"});
         return;
       }
-      if(draft.state!=="Sent")record("email handoff","Opened draft");
+      if(draft.state!=="Sent")record("email handoff","Email app requested");
       const link=document.createElement("a");
       link.href=url;
       link.click();
@@ -536,10 +563,10 @@ function managerPanel(owner,rows,today) {
     add(card,"p",row.action);
   });
 }
-function refresh(message="",openReview=false) {
+function refresh(message="",openReview=false,prepared=null) {
   const {rows,today,excel,name}=currentFile;
   const opened=[...el("review").querySelectorAll(".group[open]")].map(node=>node.dataset.title);
-  const data=analyze(rows,today,excel);
+  const data=prepared || analyze(rows,today,excel);
   currentFile.data=data;
   pending.clear();
   const {managers,review,duplicates,notes,count,clear,total}=data;
@@ -567,7 +594,9 @@ function refresh(message="",openReview=false) {
   for(const note of notes)add(el("audit"),"p",note);
   el("start").hidden=true;
   el("report").hidden=false;
-  if(openReview)el("feedback").scrollIntoView?.({block:"nearest"});
+  if(openReview)focusOn(el("feedback"));
+  else if(deferred)focusOn(el("emails").querySelector("h2"));
+  else focusOn(el("heading"));
 }
 el("undo").onclick=()=>{
   if(!canDiscardForm())return;
@@ -577,16 +606,17 @@ el("undo").onclick=()=>{
   refresh("Last correction undone.",true);
 };
 el("finish").onclick=()=>{
-  if(!canDiscardForm())return;
+  if(!readyToSave())return;
   const {sent}=progress();
   const {count,review}=currentFile.data;
   finished=true;
   el("work").hidden=true;
   el("heading").scrollIntoView?.({block:"nearest"});
   el("summary").hidden=false;
+  focusOn(el("summary").querySelector("h2"));
   el("summaryText").textContent=count+" follow-ups · "+sent+" managers marked sent · "+review.length+" rows deferred";
-  el("saveFinal").hidden=!history.length && !savedRevision && !review.length;
-  notice(history.at(-1)!==savedRevision?"Save your corrected CSV before leaving.":"");
+  el("saveFinal").hidden=false;
+  notice(history.at(-1)!==savedRevision?"Save your corrected CSV before leaving.":review.length?"Deferred rows remain in your spreadsheet. Return to review to resolve them.":"");
 };
 el("resume").onclick=()=>{
   finished=false;
@@ -596,6 +626,7 @@ el("resume").onclick=()=>{
 };
 el("saveFinal").onclick=()=>el("download").click();
 el("download").onclick=()=>{
+  if(!readyToSave())return;
   const rows=currentFile.rows.filter((_,i)=>!excluded.has(i+1)).map(row=>
     row.map(value=>value instanceof Date?value.toISOString().slice(0,10):value));
   const file=new Blob(["\ufeff",Papa.unparse(rows,{escapeFormulae:true})],{type:"text/csv;charset=utf-8"});
@@ -680,9 +711,8 @@ function reset(){
   el("report").hidden=true;
 }
 async function load(file) {
-  if (!canReplace()) return;
-  reset();
-  const current=version;
+  const current=++version;
+  el("file").value="";
   const today=file?new Date().toLocaleDateString("sv-SE"):"2026-12-14";
   const excel=file && /\.xlsx$/i.test(file.name);
   el("error").textContent="Reading spreadsheet…";
@@ -695,17 +725,26 @@ async function load(file) {
       catch {throw Error("Could not read the first worksheet. Save it as CSV UTF-8 and try again.")}
     } else rows=csv(file?await file.text():SAMPLE);
     if (version!==current) return;
+    const prepared=analyze(rows,today,excel,new Set());
+    if(!canReplace()){
+      el("error").textContent="";
+      return;
+    }
+    reset();
     currentFile={rows,today,excel,name:file?.name || "Sample"};
-    refresh();
+    refresh("",false,prepared);
     el("error").textContent="";
   } catch(error) {
-    if (version===current) el("error").textContent=error.message;
+    if(version===current){
+      el("error").textContent=error.message+(currentFile?" Your previous report is still open.":"");
+      focusOn(el("error"));
+    }
   }
 }
 el("drop").onclick=()=>el("file").click();
 el("file").onchange=e=>{if(e.target.files.length) load(e.target.files[0])};
 el("demo").onclick=()=>load();
-el("reset").onclick=()=>{if(canReplace()) reset()};
+el("reset").onclick=()=>{if(canReplace()){reset();el("browse").focus()}};
 document.ondragover=e=>{e.preventDefault();document.body.classList.add("drag")};
 document.ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove("drag")};
 document.ondrop=e=>{

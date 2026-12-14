@@ -148,10 +148,42 @@ async function run(){
   assert.match(get("stats").textContent,/46 rows · 16 for office review/);
   console.log("Conflict resolution and corrected CSV round trip passed");
 
+  const existing=get("lists").textContent;
+  await drop("empty.csv","");
+  assert.match(get("error").textContent,/empty/);
+  assert.equal(get("lists").textContent,existing);
+  await drop("wrong.csv","bad,header\na,b");
+  assert.match(get("error").textContent,/Missing columns/);
+  assert.equal(get("lists").textContent,existing);
+  get("configure").click();
+  click("Apply rules");
+  assert.equal(get("heading").textContent,"25 follow-ups");
+  get("reset").click();
   await drop("empty.csv","");
   assert.match(get("error").textContent,/empty/);
   assert.equal(get("lists").children.length,0);
   const header="Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date\n";
+  const offer="A,a@example.com,Job,Dana Wu,Offer Sent,2026-12-01";
+  await drop("short.csv",header+offer+"\nA,a@example.com,Job,Dana Wu,Rejected");
+  assert.equal(get("heading").textContent,"0 follow-ups");
+  assert.match(get("stats").textContent,/2 for office review/);
+  assert.equal(get("lists").children.length,0);
+  await drop("formats.csv",header+[offer,
+    "A,A@example.com,job,DANA  WU,Offer Sent,12/01/2026",
+    "A,a@example.com,Second,dana wu,Offer Sent,2026-12-01",
+    "B,b@example.com,Job,Dana Wu,New candidate,2026-12-01 29:59:59"].join("\n"));
+  assert.equal(get("heading").textContent,"2 follow-ups");
+  assert.equal(get("lists").children.length,1);
+  assert.match(get("stats").textContent,/1 for office review.*1 duplicate/);
+  assert.equal(doc.activeElement,get("heading"));
+  await group("Missing or invalid date");
+  click("Edit row 5");
+  const prior=saved;
+  get("download").click();
+  assert.equal(prior,saved);
+  assert.match(get("feedback").textContent,/Save or cancel/);
+  click("Cancel");
+  console.log("Failed import recovery, shortened rejection, equivalent dates, owner matching, invalid hour, focus and open-edit export guard passed");
   const repeated="Test,t@example.com,Tech,,Offer Sent,2026-11-01";
   const source=header.trim()+",Branch\n"+repeated+",East\n"+repeated+",West\nTest,t@example.com,Sales,North,Offer Sent,2026-11-01,East";
   await drop("repeat.csv",source);
@@ -192,6 +224,3 @@ async function run(){
   console.log("Empty file, reset, 10,001 rows, pagination and full draft passed");
 }
 run().catch(error=>{console.error(error);process.exitCode=1});
-
-
-
