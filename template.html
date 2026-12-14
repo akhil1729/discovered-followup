@@ -38,9 +38,45 @@ textarea{width:100%;height:200px}
 #rules summary{justify-content:center;font-weight:400;color:#57685f}
 #rules summary:after{font-size:16px}
 [hidden]{display:none!important}
+
+input,select,textarea{font:inherit;background:white;color:inherit;border:1px solid #bcc9bf;border-radius:9px;padding:10px;max-width:100%;min-width:0}
+label{display:grid;font-size:14px;font-weight:550;gap:5px;margin:12px 0}
+label input,label select,label textarea{font-size:16px;font-weight:400;width:100%}
+label textarea{height:clamp(240px,42vh,500px);resize:vertical}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 18px}
+form,.preview{background:#f0f3ed;padding:16px 20px;border-radius:14px;margin:8px 0 20px}
+#settings label{display:flex;justify-content:space-between;align-items:center;gap:20px}
+#settings input{width:84px}
+#settings input[type=checkbox]{width:20px;height:20px;accent-color:#19583f}
+#settings{max-width:540px;margin:18px auto}
+#settings p,.preview p{font-size:14px;margin:8px 0}
+#report{margin-top:25px}
+#stats{margin-bottom:24px}
+#lists>details>summary{padding:23px 0}
+#lists>details>summary span{margin-left:auto;margin-right:0;text-align:right}
+#lists>details>summary{overflow-wrap:anywhere}
+#lists>details>summary:after{flex:none}
+#lists>details>summary:hover{color:#175942}
+#feedback{color:#16563d}
+#feedback:empty,#error:empty{display:none}
+.warn{color:#8c4116}
+.item{border-radius:8px}
+button:focus-visible,summary:focus-visible{outline:3px solid #589881;outline-offset:4px}
+@media(max-width:540px){main{padding:22px 16px}header small{display:none}.line{gap:8px}.preview,form{padding:12px}summary{gap:8px}}
+button:disabled{background:#ddd;color:#505950;cursor:default;text-decoration:none}
+button:disabled:hover{background:#ddd}
 </style>
 <main>
-<header><div class="brand"><span class="mark">✓</span> Weekly follow-up</div><span>Files stay on this device</span></header>
+<header><div class="brand"><span class="mark">✓</span> Weekly follow-up</div><small>Files stay on this device</small><button id="configure" aria-expanded="false">Follow-up rules</button></header>
+<form id="settings" hidden>
+<strong>Flag applications after</strong>
+<p>Count from the last status change. The day it changed is day zero.</p>
+<label>Assessment completed (days)<input id="assessment" type="number" min="1" max="365" required value="2"></label>
+<label>Interview requested (days)<input id="interview" type="number" min="1" max="365" required value="3"></label>
+<label>Other active stages (days)<input id="other" type="number" min="1" max="365" required value="8"></label>
+<label>Count weekends<input type="checkbox" checked id="weekends"></label>
+<div class="line"><button type="button" id="defaults">Restore defaults</button><button class="primary">Apply rules</button></div>
+</form>
 <p id="error" role="alert"></p>
 <section id="start">
 <h1>Who needs a follow-up?</h1>
@@ -57,10 +93,13 @@ textarea{width:100%;height:200px}
 <div class="line"><small id="source"></small><button id="reset">Choose another file</button></div>
 <h1 id="heading"></h1>
 <p id="stats" role="status"></p>
+<p role="status" id="feedback"></p>
+<div class="line" id="changes" hidden><button id="undo">Undo last correction</button><button id="download">Save corrected CSV</button></div>
 <div id="lists"></div>
+<datalist id="owners"></datalist>
 </section>
 <details id="rules"><summary>How are follow-ups flagged?</summary>
-<p>We count calendar days since the status changed. Check completed assessments after 2 days, interview requests after 3 and other active stages after 7 full days (day 8). Verify calls and bookings before contacting anyone.</p>
+<p><span id="policy"></span> Verify calls and bookings before contacting anyone.</p>
 <p>Use an export covering all open applications. We group by email and job. Conflicts and missing details go to office review. Closed applications and exact repeats stay out of emails.</p></details>
 </main>
 <script>/*APP*/</script></html>
