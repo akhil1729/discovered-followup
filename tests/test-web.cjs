@@ -10,7 +10,7 @@ const {window:w}=new JSDOM(fs.readFileSync("index.html","utf8"),{
 const doc=w.document;
 const get=id=>doc.getElementById(id);
 const wait=()=>new Promise(resolve=>setTimeout(resolve,15));
-async function drop(name,bytes=fs.readFileSync(name)){
+async function drop(name,bytes=fs.readFileSync("samples/"+name)){
   const file=new w.File([bytes],name);
   file.text=async()=>bytes.toString();
   file.arrayBuffer=async()=>new w.Uint8Array(bytes).buffer;
@@ -184,6 +184,22 @@ async function run(){
   assert.match(get("feedback").textContent,/Save or cancel/);
   click("Cancel");
   console.log("Failed import recovery, shortened rejection, equivalent dates, owner matching, invalid hour, focus and open-edit export guard passed");
+  const stages=["Assessment Completed","Interview Requested","Offer Sent"];
+  const cases=[1,2,7,2,3,8].map((age,i)=>
+    "<em>Applicant</em>,"+i+"@example.com,Job,M,"+stages[i%3]+",2026-12-"+String(14-age).padStart(2,"0"));
+  await drop("boundary.csv",header+cases.join("\n"));
+  assert.equal(get("heading").textContent,"3 follow-ups");
+  first().open=true;
+  await wait();
+  assert.equal(first().querySelectorAll("em").length,0);
+  assert.match(first().textContent,/<em>Applicant/);
+  assert.deepEqual([...first().querySelectorAll(".item strong")].map(node=>node.textContent),["8 days","3 days","2 days"]);
+  await drop("duplicate-header.csv",header.trim()+",Email\n"+offer+",a@example.com");
+  assert.match(get("error").textContent,/Repeated column/);
+  assert.equal(get("heading").textContent,"3 follow-ups");
+  await drop("header-only.csv",header);
+  assert.match(get("error").textContent,/No applicants/);
+  console.log("Threshold boundaries, sort order, literal HTML, repeated headers and header-only files passed");
   const repeated="Test,t@example.com,Tech,,Offer Sent,2026-11-01";
   const source=header.trim()+",Branch\n"+repeated+",East\n"+repeated+",West\nTest,t@example.com,Sales,North,Offer Sent,2026-11-01,East";
   await drop("repeat.csv",source);

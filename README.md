@@ -12,7 +12,7 @@ Unzip the project and double-click **index.html** in a current browser. The page
 
 The built-in example uses December 14, 2026. Expect 24 follow-ups (Dana Wu 17 and Mike Torres 7), 18 rows for review, four closed and one duplicate. Files you choose use today's date on your device. Use a single sheet with headers in the first row. Save older .xls workbooks as .xlsx or CSV first.
 
-The browser keeps the report in memory until you replace it or close the tab. Copying one manager's email makes a separate message easy to check before sending. The page makes no network requests. Each manager name must uniquely identify one recipient.
+The browser keeps the report in memory until you replace it or close the tab. Copying one manager's email makes a separate message easy to check before sending. The page processes files locally. Copying a draft places applicant information on the clipboard. Opening an email passes that draft to the configured mail app. Each manager name must uniquely identify one recipient.
 
 ## Input and limits
 
@@ -20,11 +20,15 @@ Use a worksheet or comma-separated text with Candidate Name, Email, Job Title, H
 
 Dates can look like 2026-12-03, 2026-12-03 00:00:00, 2026/12/03, 12/03/2026 (US month first), Dec 3, 2026 or December 3, 2026 (English locale). Use ISO dates when unsure. Time of day is ignored.
 
-See [the original rules](RULES.md). Active stages are Assessment Completed, Interview Requested, New candidate, Send Assessment, Interview Scheduled and Offer Sent. Rejected, Hired, Withdrawn, Declined and Offer Declined are closed. Unrecognized labels require review. Duplicates must match all six trimmed fields. Different versions under one email and job are held together. Repeat applications for one job need a human decision.
+See [the original rules](RULES.md). Active stages are Assessment Completed, Interview Requested, New candidate, Send Assessment, Interview Scheduled and Offer Sent. Rejected, Hired, Withdrawn, Declined and Offer Declined are closed. Unrecognized labels require review. Duplicates match on the six report fields. We ignore capitalization in emails, jobs, statuses and manager names, normalize spaces in manager names and compare valid dates by calendar day. A correction applies to every matching copy. Unrelated columns stay with their original rows. Different versions under one email and job are held together. Repeat applications for one job need a human decision.
+
+## Review materials
+
+- [Original definition of done and customer questions](RULES.md)
+- [Test results and browser walkthrough](evidence/web-evidence.txt)
+- [Next steps and reuse](NEXT.md)
+- [Sample exports](samples/)
 
 ## Developer checks
 
-The ready-to-open index.html includes the spreadsheet readers and sample. To rebuild with Node 22, run npm ci, node build.cjs and node test-web.cjs from this folder. The tests use jsdom with a fixed date and simulated clipboard. See web-evidence.txt and LICENSES.txt.
-
-The original optional Python version remains available with python report.py sample.csv --as-of 2026-12-14 --open and python -m unittest -v. The browser version runs independently.
-
+With Node.js 22, run `npm ci` and `npm test` from this folder to check the supplied index.html. Run `npm run build` to regenerate it from src/ and the fictional sample CSV. Then repeat `npm test`. Tests use a fixed date and simulate browser interactions with jsdom. Bundled library notices are in LICENSES.txt.

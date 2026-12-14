@@ -4,6 +4,9 @@ messy.csv 3 follow-ups 7 rows · 2 for office review · 1 closed or below thresh
 Email isolation, edits, separate copying, updated copied and sent drafts, date correction, rules and undo passed
 Bulk assign, similar-name suggestion, undo, conflict comparison, deferral, completion and resume passed
 Conflict resolution and corrected CSV round trip passed
+Failed import recovery, shortened rejection, equivalent dates, owner matching, invalid hour, focus and open-edit export guard passed
+Threshold boundaries, sort order, literal HTML, repeated headers and header-only files passed
+Duplicate correction, undo, bulk assignment, extra column preservation and second job passed
 Empty file, reset, 10,001 rows, pagination and full draft passed
 
 Browser walkthrough on December 14, 2026

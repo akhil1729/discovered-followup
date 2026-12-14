@@ -396,7 +396,6 @@ function reviewPanel(data,open){
         }
         if(!skipped.has(row.number))action(card,"Skip for now",event=>{
           skipped.add(row.number);
-          card.parentElement.insertBefore(card,card.parentElement.querySelector(":scope > button"));
           note.textContent=email+" · Deferred for verification";
           event.currentTarget.remove();
         });
@@ -622,6 +621,7 @@ el("resume").onclick=()=>{
   finished=false;
   el("summary").hidden=true;
   el("work").hidden=false;
+  focusOn(el("heading"));
   notice("");
 };
 el("saveFinal").onclick=()=>el("download").click();
