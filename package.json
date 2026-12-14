@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "jsdom": "^26.1.0",
+    "papaparse": "^5.5.3",
+    "read-excel-file": "^5.8.8"
+  }
+}

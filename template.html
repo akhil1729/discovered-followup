@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Weekly follow-up</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fafaf7;color:#222d27;font:16px/1.5 system-ui,sans-serif}
+main{max-width:830px;margin:auto;padding:40px 24px}
+header,.line,summary{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+header{font-size:14px;color:#54625b}
+.brand{font-weight:650;color:#193f34;display:flex;align-items:center;gap:10px}
+.mark{background:#215f4b;color:white;border-radius:9px;width:30px;text-align:center;line-height:30px}
+#start{text-align:center;max-width:600px;margin:clamp(45px,13vh,150px) auto}
+h1{font:normal clamp(36px,6vw,52px)/1.12 Georgia,serif;letter-spacing:-1.6px;margin:24px 0 12px}
+p{color:#54625b;margin:6px 0 22px}
+button,input{font:inherit}
+button{cursor:pointer;border:0;background:transparent;color:#175942;font-weight:550;padding:9px 0}
+button:hover{text-decoration:underline}
+.primary{border-radius:30px;background:#19583f;color:white;font-size:15px;padding:11px 21px}
+.primary:hover{background:#104831;text-decoration:none}
+#drop{display:grid;justify-items:center;gap:12px;background:white;padding:44px 12px;margin:32px 0 12px;border:1.5px dashed #a4b9ae;border-radius:20px;cursor:pointer}
+#drop:hover,body.drag #drop{background:#edf6ed;border-color:#175942}
+body.drag{outline:4px solid #427b60;outline-offset:-6px;min-height:100vh}
+small,.meta{font-size:14px;color:#596961}
+#report{margin:42px auto}
+details{border-top:1px solid #d9dfd9}
+summary{cursor:pointer;padding:19px 0;font-weight:600;flex-wrap:nowrap}
+summary:after{content:'+';font-size:21px;color:#175942}
+details[open]>summary:after{content:'−'}
+summary span{margin-right:auto;font-size:14px;font-weight:400;color:#58685f}
+.item{background:white;border-bottom:1px solid #e6e9e4;padding:18px;overflow-wrap:anywhere}
+.item p{margin:6px 0 0;color:#263a30}
+.item small{display:block;margin:3px 0}
+.actions{margin:0 0 14px}
+textarea{width:100%;height:200px}
+#error{color:#8b3721;text-align:center}
+#rules{font-size:14px;border:0}
+#rules summary{justify-content:center;font-weight:400;color:#57685f}
+#rules summary:after{font-size:16px}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><div class="brand"><span class="mark">✓</span> Weekly follow-up</div><span>Files stay on this device</span></header>
+<p id="error" role="alert"></p>
+<section id="start">
+<h1>Who needs a follow-up?</h1>
+<p>Turn your applicant export into an email for each hiring manager.</p>
+<div id="drop">
+<strong>Drop your spreadsheet here</strong>
+<button class="primary" id="browse">Choose a file</button>
+<small>CSV or Excel (.xlsx)</small>
+</div>
+<button id="demo">Try the sample</button>
+</section>
+<input type="file" accept=".csv,.xlsx" id="file" hidden>
+<section id="report" hidden>
+<div class="line"><small id="source"></small><button id="reset">Choose another file</button></div>
+<h1 id="heading"></h1>
+<p id="stats" role="status"></p>
+<div id="lists"></div>
+</section>
+<details id="rules"><summary>How are follow-ups flagged?</summary>
+<p>We count calendar days since the status changed. Check completed assessments after 2 days, interview requests after 3 and other active stages after 7 full days (day 8). Verify calls and bookings before contacting anyone.</p>
+<p>Use an export covering all open applications. We group by email and job. Conflicts and missing details go to office review. Closed applications and exact repeats stay out of emails.</p></details>
+</main>
+<script>/*APP*/</script></html>
