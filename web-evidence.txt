@@ -1,6 +1,6 @@
-sample.xlsx 24 follow-ups 47 rows · 18 for office review · 4 closed or below threshold · 1 duplicates
-sample.csv 24 follow-ups 47 rows · 18 for office review · 4 closed or below threshold · 1 duplicates
-messy.csv 3 follow-ups 7 rows · 2 for office review · 1 closed or below threshold · 1 duplicates
+sample.xlsx 24 follow-ups 47 rows · 18 for office review · 4 closed or below threshold · 1 duplicate
+sample.csv 24 follow-ups 47 rows · 18 for office review · 4 closed or below threshold · 1 duplicate
+messy.csv 3 follow-ups 7 rows · 2 for office review · 1 closed or below threshold · 1 duplicate
 Manager isolation passed
 Subject, body, weekday counting, custom thresholds, correction, stale draft protection, refresh and undo passed
 Conflict resolution and corrected CSV round trip passed

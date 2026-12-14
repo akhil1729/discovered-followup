@@ -2,72 +2,9 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Weekly follow-up</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#fafaf7;color:#222d27;font:16px/1.5 system-ui,sans-serif}
-main{max-width:830px;margin:auto;padding:40px 24px}
-header,.line,summary{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
-header{font-size:14px;color:#54625b}
-.brand{font-weight:650;color:#193f34;display:flex;align-items:center;gap:10px}
-.mark{background:#215f4b;color:white;border-radius:9px;width:30px;text-align:center;line-height:30px}
-#start{text-align:center;max-width:600px;margin:clamp(45px,13vh,150px) auto}
-h1{font:normal clamp(36px,6vw,52px)/1.12 Georgia,serif;letter-spacing:-1.6px;margin:24px 0 12px}
-p{color:#54625b;margin:6px 0 22px}
-button,input{font:inherit}
-button{cursor:pointer;border:0;background:transparent;color:#175942;font-weight:550;padding:9px 0}
-button:hover{text-decoration:underline}
-.primary{border-radius:30px;background:#19583f;color:white;font-size:15px;padding:11px 21px}
-.primary:hover{background:#104831;text-decoration:none}
-#drop{display:grid;justify-items:center;gap:12px;background:white;padding:44px 12px;margin:32px 0 12px;border:1.5px dashed #a4b9ae;border-radius:20px;cursor:pointer}
-#drop:hover,body.drag #drop{background:#edf6ed;border-color:#175942}
-body.drag{outline:4px solid #427b60;outline-offset:-6px;min-height:100vh}
-small,.meta{font-size:14px;color:#596961}
-#report{margin:42px auto}
-details{border-top:1px solid #d9dfd9}
-summary{cursor:pointer;padding:19px 0;font-weight:600;flex-wrap:nowrap}
-summary:after{content:'+';font-size:21px;color:#175942}
-details[open]>summary:after{content:'−'}
-summary span{margin-right:auto;font-size:14px;font-weight:400;color:#58685f}
-.item{background:white;border-bottom:1px solid #e6e9e4;padding:18px;overflow-wrap:anywhere}
-.item p{margin:6px 0 0;color:#263a30}
-.item small{display:block;margin:3px 0}
-.actions{margin:0 0 14px}
-textarea{width:100%;height:200px}
-#error{color:#8b3721;text-align:center}
-#rules{font-size:14px;border:0}
-#rules summary{justify-content:center;font-weight:400;color:#57685f}
-#rules summary:after{font-size:16px}
-[hidden]{display:none!important}
-
-input,select,textarea{font:inherit;background:white;color:inherit;border:1px solid #bcc9bf;border-radius:9px;padding:10px;max-width:100%;min-width:0}
-label{display:grid;font-size:14px;font-weight:550;gap:5px;margin:12px 0}
-label input,label select,label textarea{font-size:16px;font-weight:400;width:100%}
-label textarea{height:clamp(240px,42vh,500px);resize:vertical}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 18px}
-form,.preview{background:#f0f3ed;padding:16px 20px;border-radius:14px;margin:8px 0 20px}
-#settings label{display:flex;justify-content:space-between;align-items:center;gap:20px}
-#settings input{width:84px}
-#settings input[type=checkbox]{width:20px;height:20px;accent-color:#19583f}
-#settings{max-width:540px;margin:18px auto}
-#settings p,.preview p{font-size:14px;margin:8px 0}
-#report{margin-top:25px}
-#stats{margin-bottom:24px}
-#lists>details>summary{padding:23px 0}
-#lists>details>summary span{margin-left:auto;margin-right:0;text-align:right}
-#lists>details>summary{overflow-wrap:anywhere}
-#lists>details>summary:after{flex:none}
-#lists>details>summary:hover{color:#175942}
-#feedback{color:#16563d}
-#feedback:empty,#error:empty{display:none}
-.warn{color:#8c4116}
-.item{border-radius:8px}
-button:focus-visible,summary:focus-visible{outline:3px solid #589881;outline-offset:4px}
-@media(max-width:540px){main{padding:22px 16px}header small{display:none}.line{gap:8px}.preview,form{padding:12px}summary{gap:8px}}
-button:disabled{background:#ddd;color:#505950;cursor:default;text-decoration:none}
-button:disabled:hover{background:#ddd}
-</style>
+<style>/*STYLE*/</style>
 <main>
-<header><div class="brand"><span class="mark">✓</span> Weekly follow-up</div><small>Files stay on this device</small><button id="configure" aria-expanded="false">Follow-up rules</button></header>
+<header><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> Hiring desk</div><button id="configure" aria-expanded="false">Follow-up rules</button></header>
 <form id="settings" hidden>
 <strong>Flag applications after</strong>
 <p>Count from the last status change. The day it changed is day zero.</p>
@@ -79,14 +16,16 @@ button:disabled:hover{background:#ddd}
 </form>
 <p id="error" role="alert"></p>
 <section id="start">
-<h1>Who needs a follow-up?</h1>
-<p>Turn your applicant export into an email for each hiring manager.</p>
 <div id="drop">
-<strong>Drop your spreadsheet here</strong>
+<div>
+<h1>Applicant follow-ups</h1>
+<p>Drop your spreadsheet here to see who needs attention and prepare each manager’s email.</p>
 <button class="primary" id="browse">Choose a file</button>
 <small>CSV or Excel (.xlsx)</small>
 </div>
-<button id="demo">Try the sample</button>
+<div class="folder" aria-hidden="true"><div class="paper"></div></div>
+</div>
+<div class="sample"><small>Your file stays on this device.</small><button id="demo">Try the sample</button></div>
 </section>
 <input type="file" accept=".csv,.xlsx" id="file" hidden>
 <section id="report" hidden>

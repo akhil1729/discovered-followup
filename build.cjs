@@ -4,7 +4,7 @@ const result = require("esbuild").buildSync({
   define:{SAMPLE:JSON.stringify(fs.readFileSync("sample.csv","utf8"))}
 });
 const code = result.outputFiles[0].text.replace(/<\/script/gi,"<\\/script");
-fs.writeFileSync("index.html",fs.readFileSync("template.html","utf8").replace("/*APP*/",()=>code));
+fs.writeFileSync("index.html",fs.readFileSync("template.html","utf8").replace("/*STYLE*/",()=>fs.readFileSync("interface.css","utf8").trim()).replace("/*APP*/",()=>code));
 const licenses = new Set();
 for(const file of Object.keys(result.metafile.inputs)){
   if(!file.includes("node_modules/"))continue;

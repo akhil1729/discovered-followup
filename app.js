@@ -312,7 +312,7 @@ function refresh(message="",openReview=false) {
   el("owners").replaceChildren();
   el("source").textContent=name+" · "+today;
   el("heading").textContent=count===1?"1 follow-up":count+" follow-ups";
-  el("stats").textContent=total+" rows · "+review.length+" for office review · "+clear+" closed or below threshold · "+duplicates.length+" duplicates"+(excluded.size?" · "+excluded.size+" excluded":"");
+  el("stats").textContent=total+" rows · "+review.length+" for office review · "+clear+" closed or below threshold · "+duplicates.length+(duplicates.length===1?" duplicate":" duplicates")+(excluded.size?" · "+excluded.size+" excluded":"");
   el("feedback").textContent=message;
   if (openReview) el("feedback").scrollIntoView?.({block:"nearest"});
   el("changes").hidden=!history.length;
@@ -322,11 +322,16 @@ function refresh(message="",openReview=false) {
   }
   if (review.length) {
     const box=panel("Office review",review.length===1?"1 row":review.length+" rows");
+    box.className="review";
     add(box,"p","Correct missing details or choose which conflicting row to keep.");
     paginate(box,review,editCard);
     box.open=openReview;
   }
-  if (duplicates.length) paginate(panel("Duplicates",String(duplicates.length)),duplicates,issue);
+  if (duplicates.length) {
+    const box=panel("Duplicates",String(duplicates.length));
+    box.className="duplicates";
+    paginate(box,duplicates,issue);
+  }
   for (const note of notes) add(el("lists"),"p",note);
   el("start").hidden=true;
   el("report").hidden=false;
@@ -436,3 +441,4 @@ document.ondrop=e=>{
   if (e.dataTransfer.files.length===1) load(e.dataTransfer.files[0]);
   else {el("error").textContent="Drop one spreadsheet at a time."}
 };
+
